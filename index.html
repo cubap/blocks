@@ -103,7 +103,7 @@
         }
 
         .timer {
-            min-width: 9rem;
+            min-width: 6.5rem;
             text-align: right;
         }
 
@@ -119,8 +119,8 @@
         #timer {
             display: block;
             font-variant-numeric: tabular-nums;
-            font-size: clamp(1.8rem, 7vw, 3.25rem);
-            font-weight: 800;
+            font-size: clamp(1.15rem, 4vw, 1.6rem);
+            font-weight: 700;
             line-height: 1;
         }
 
@@ -131,6 +131,7 @@
             margin: 0 auto;
             border: 2px solid #111;
             background: #111;
+            transition: border-color 220ms ease, background-color 220ms ease;
         }
 
         .box {
@@ -144,6 +145,28 @@
 
         .box.loose {
             box-shadow: inset 0 0 0 2px #111;
+        }
+
+        .container.exploding {
+            border-color: transparent;
+            background-color: transparent;
+        }
+
+        .container.exploding .box {
+            animation: block-explode 620ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+            animation-delay: var(--delay, 0ms);
+            pointer-events: none;
+        }
+
+        .container.finished {
+            visibility: hidden;
+        }
+
+        @keyframes block-explode {
+            to {
+                transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg));
+                opacity: 0;
+            }
         }
 
         .red {
@@ -183,12 +206,15 @@
         }
 
         .results {
+            position: relative;
+            z-index: 1;
             width: min(80vh, 82vw);
             margin: 1rem auto 0;
             padding: 1.25rem;
             border: 2px solid #111;
             border-radius: 0.75rem;
             background: white;
+            scroll-margin-top: 1rem;
         }
 
         .results[hidden] {
@@ -251,6 +277,13 @@
                 grid-template-columns: repeat(6, minmax(28px, 48px));
             }
         }
+
+        @media (prefers-reduced-motion: reduce) {
+            .container.exploding .box {
+                animation: none;
+                opacity: 0;
+            }
+        }
     </style>
 </head>
 
@@ -275,8 +308,8 @@
                         <option value="4">4 × 4</option>
                     </select>
                 </label>
-                <button id="new-pattern" type="button">New pattern</button>
-                <button id="stop" class="stop" type="button">Stop</button>
+                <button id="new-pattern" type="button" aria-keyshortcuts="Space">New pattern</button>
+                <button id="stop" class="stop" type="button" aria-keyshortcuts="Enter">Stop</button>
             </div>
             <div class="timer" aria-live="off">
                 <span class="timer-label">Current puzzle</span>
@@ -312,6 +345,7 @@
         const lapList = document.querySelector("#lap-list");
         const encouragement = document.querySelector("#encouragement");
         const peek = document.querySelector("#peek");
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
         let laps = [];
         let lapStartedAt = performance.now();
@@ -319,13 +353,13 @@
         let timerFrame = null;
         let stopped = false;
         let lapNumber = 0;
+        let explodeTimeout = null;
 
         function formatTime(milliseconds) {
-            const tenths = Math.floor(milliseconds / 100);
-            const minutes = Math.floor(tenths / 600);
-            const seconds = Math.floor((tenths % 600) / 10);
-            const tenth = tenths % 10;
-            return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenth}`;
+            const totalSeconds = Math.floor(milliseconds / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
         }
 
         function updateTimer(now = performance.now()) {
@@ -333,7 +367,7 @@
             const elapsed = now - lapStartedAt;
             const formatted = formatTime(elapsed);
             timer.textContent = formatted;
-            timer.dateTime = `PT${(elapsed / 1000).toFixed(1)}S`;
+            timer.dateTime = `PT${Math.floor(elapsed / 1000)}S`;
             timerFrame = requestAnimationFrame(updateTimer);
         }
 
@@ -403,6 +437,45 @@
             shuffle();
         }
 
+        function explodeGrid() {
+            if (reduceMotion.matches) {
+                puzzle.classList.add("finished");
+                return;
+            }
+
+            const gridRect = puzzle.getBoundingClientRect();
+            const centerX = gridRect.left + gridRect.width / 2;
+            const centerY = gridRect.top + gridRect.height / 2;
+
+            getBoxes().forEach((box) => {
+                const rect = box.getBoundingClientRect();
+                let dx = rect.left + rect.width / 2 - centerX;
+                let dy = rect.top + rect.height / 2 - centerY;
+                let distance = Math.hypot(dx, dy);
+
+                if (distance < 1) {
+                    const angle = Math.random() * Math.PI * 2;
+                    dx = Math.cos(angle);
+                    dy = Math.sin(angle);
+                    distance = 1;
+                }
+
+                const spread = 70 + Math.random() * 70;
+                box.style.setProperty("--dx", `${((dx / distance) * spread).toFixed(1)}px`);
+                box.style.setProperty("--dy", `${((dy / distance) * spread).toFixed(1)}px`);
+                box.style.setProperty("--rot", `${(Math.random() * 30 - 15).toFixed(1)}deg`);
+                box.style.setProperty("--delay", `${Math.floor(Math.random() * 70)}ms`);
+            });
+
+            puzzle.classList.add("exploding");
+            explodeTimeout = window.setTimeout(() => {
+                explodeTimeout = null;
+                if (stopped) {
+                    puzzle.classList.add("finished");
+                }
+            }, 760);
+        }
+
         function getEncouragement() {
             if (laps.length === 0) {
                 return "You gave it a try. Ready for another pattern?";
@@ -443,21 +516,46 @@
             encouragement.textContent = getEncouragement();
             results.hidden = false;
             timer.textContent = formatTime(finalElapsed);
+            timer.dateTime = `PT${Math.floor(finalElapsed / 1000)}S`;
             document.querySelector("#new-pattern").disabled = true;
             gridSize.disabled = true;
+            peek.disabled = true;
+            explodeGrid();
+
+            const behavior = reduceMotion.matches ? "auto" : "smooth";
+            requestAnimationFrame(() => {
+                results.scrollIntoView({ behavior, block: "start" });
+            });
         }
 
         function restartPuzzle() {
+            if (explodeTimeout !== null) {
+                clearTimeout(explodeTimeout);
+                explodeTimeout = null;
+            }
+
             laps = [];
             lapNumber = 0;
             stopped = false;
             sessionStartedAt = performance.now();
             lapStartedAt = sessionStartedAt;
             results.hidden = true;
+            lapList.replaceChildren();
+            encouragement.textContent = "";
+            puzzle.classList.remove("exploding", "finished");
             document.querySelector("#new-pattern").disabled = false;
             gridSize.disabled = false;
+            peek.disabled = false;
+            peek.setAttribute("aria-pressed", "false");
+            timer.textContent = "00:00";
+            timer.dateTime = "PT0S";
             buildGrid();
             updateTimer();
+
+            const behavior = reduceMotion.matches ? "auto" : "smooth";
+            requestAnimationFrame(() => {
+                window.scrollTo({ top: 0, behavior });
+            });
         }
 
         gridSize.addEventListener("change", () => {
@@ -485,9 +583,19 @@
         });
 
         document.addEventListener("keydown", (event) => {
-            if (event.code === "Space" && event.target.tagName !== "BUTTON" && event.target.tagName !== "SELECT") {
+            const target = event.target;
+            const isFormField = target instanceof Element && target.closest("select, input, textarea, a");
+
+            if (event.repeat || isFormField) return;
+
+            if (event.code === "Space") {
+                if (target instanceof Element && target.closest("button")) return;
                 event.preventDefault();
                 nextPattern();
+            } else if (event.code === "Enter") {
+                if (target instanceof Element && target.closest("#results")) return;
+                event.preventDefault();
+                stopPuzzle();
             }
         });
 
