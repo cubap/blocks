@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>Blocks</title>
+    <style>
+        :root {
+            --grid-size: 2;
+            color-scheme: light;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background: silver;
+            color: #111;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        .app {
+            width: min(92vw, 760px);
+            margin: 0 auto;
+            padding: 1.25rem 0 2rem;
+        }
+
+        .guide {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(34px, 58px));
+            justify-content: center;
+            gap: 0.45rem;
+            margin: 0 auto 1rem;
+        }
+
+        .guide .box {
+            width: 100%;
+        }
+
+        .toolbar {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: end;
+            gap: 0.75rem 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        label {
+            display: grid;
+            gap: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        select,
+        button {
+            min-height: 44px;
+            border: 1px solid #222;
+            border-radius: 999px;
+            background: #fff;
+            color: #111;
+            font: inherit;
+        }
+
+        select {
+            padding: 0.55rem 2.25rem 0.55rem 0.75rem;
+            font-weight: 700;
+        }
+
+        button {
+            padding: 0.55rem 1rem;
+            cursor: pointer;
+            font-weight: 750;
+        }
+
+        button:hover,
+        button:focus-visible,
+        select:focus-visible {
+            outline: 3px solid rgba(17, 17, 17, 0.25);
+            outline-offset: 2px;
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        .stop {
+            background: #111;
+            color: #fff;
+        }
+
+        .timer {
+            min-width: 9rem;
+            text-align: right;
+        }
+
+        .timer-label {
+            display: block;
+            margin-bottom: 0.15rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        #timer {
+            display: block;
+            font-variant-numeric: tabular-nums;
+            font-size: clamp(1.8rem, 7vw, 3.25rem);
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: repeat(var(--grid-size), 1fr);
+            width: min(80vh, 82vw);
+            margin: 0 auto;
+            border: 2px solid #111;
+            background: #111;
+        }
+
+        .box {
+            aspect-ratio: 1;
+            min-width: 0;
+            border: 0;
+        }
+
+        .box.loose {
+            box-shadow: inset 0 0 0 2px #111;
+        }
+
+        .red {
+            background: red;
+        }
+
+        .white {
+            background: white;
+        }
+
+        .slash {
+            background: linear-gradient(45deg, white 50%, red 50%);
+        }
+
+        .ninety {
+            background: linear-gradient(-45deg, red 50%, white 50%);
+        }
+
+        .one-eighty {
+            background: linear-gradient(45deg, red 50%, white 50%);
+        }
+
+        .two-seventy {
+            background: linear-gradient(-45deg, white 50%, red 50%);
+        }
+
+        .peek {
+            display: block;
+            width: fit-content;
+            margin: 0.9rem auto 0;
+            border: 0;
+            background: transparent;
+            color: #111;
+            font-size: 0.9rem;
+            text-decoration: underline;
+            text-underline-offset: 0.2em;
+        }
+
+        .results {
+            width: min(80vh, 82vw);
+            margin: 1rem auto 0;
+            padding: 1.25rem;
+            border: 2px solid #111;
+            border-radius: 0.75rem;
+            background: white;
+        }
+
+        .results[hidden] {
+            display: none;
+        }
+
+        .results h1 {
+            margin: 0 0 0.25rem;
+            font-size: 1.35rem;
+        }
+
+        .encouragement {
+            margin: 0 0 1rem;
+            color: #333;
+        }
+
+        .lap-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .lap-list li {
+            display: grid;
+            grid-template-columns: 3.5rem 4.5rem 1fr;
+            gap: 0.5rem;
+            padding: 0.55rem 0;
+            border-top: 1px solid #bbb;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .lap-list strong {
+            text-align: right;
+        }
+
+        @media (max-width: 560px) {
+            .app {
+                width: 94vw;
+            }
+
+            .toolbar {
+                grid-template-columns: 1fr;
+            }
+
+            .timer {
+                grid-row: 1;
+                text-align: left;
+            }
+
+            .controls {
+                grid-row: 2;
+            }
+
+            .container,
+            .results {
+                width: 94vw;
+            }
+
+            .guide {
+                grid-template-columns: repeat(6, minmax(28px, 48px));
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="app">
+        <div class="guide" aria-label="Block pattern key">
+            <div class="box red loose"></div>
+            <div class="box white loose"></div>
+            <div class="box slash loose"></div>
+            <div class="box slash one-eighty loose"></div>
+            <div class="box slash two-seventy loose"></div>
+            <div class="box slash ninety loose"></div>
+        </div>
+
+        <div class="toolbar">
+            <div class="controls">
+                <label for="grid-size">
+                    Grid
+                    <select id="grid-size">
+                        <option value="2">2 × 2</option>
+                        <option value="3">3 × 3</option>
+                        <option value="4">4 × 4</option>
+                    </select>
+                </label>
+                <button id="new-pattern" type="button">New pattern</button>
+                <button id="stop" class="stop" type="button">Stop</button>
+            </div>
+            <div class="timer" aria-live="off">
+                <span class="timer-label">Current puzzle</span>
+                <time id="timer" datetime="PT0S">00:00.0</time>
+            </div>
+        </div>
+
+        <div id="puzzle" class="container" role="grid" aria-label="2 by 2 block puzzle"></div>
+        <button id="peek" class="peek" type="button" aria-pressed="false">Peek at blocks</button>
+
+        <section id="results" class="results" aria-labelledby="results-title" hidden>
+            <h1 id="results-title">Puzzle log</h1>
+            <p id="encouragement" class="encouragement"></p>
+            <ol id="lap-list" class="lap-list"></ol>
+            <button id="restart" type="button">Start again</button>
+        </section>
+    </main>
+
+    <script>
+        const options = [
+            "red i1",
+            "white i2",
+            "slash i3",
+            "slash one-eighty i4",
+            "slash two-seventy i5",
+            "slash ninety i0"
+        ];
+
+        const puzzle = document.querySelector("#puzzle");
+        const gridSize = document.querySelector("#grid-size");
+        const timer = document.querySelector("#timer");
+        const results = document.querySelector("#results");
+        const lapList = document.querySelector("#lap-list");
+        const encouragement = document.querySelector("#encouragement");
+        const peek = document.querySelector("#peek");
+
+        let laps = [];
+        let lapStartedAt = performance.now();
+        let sessionStartedAt = lapStartedAt;
+        let timerFrame = null;
+        let stopped = false;
+        let lapNumber = 0;
+
+        function formatTime(milliseconds) {
+            const tenths = Math.floor(milliseconds / 100);
+            const minutes = Math.floor(tenths / 600);
+            const seconds = Math.floor((tenths % 600) / 10);
+            const tenth = tenths % 10;
+            return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenth}`;
+        }
+
+        function updateTimer(now = performance.now()) {
+            if (stopped) return;
+            const elapsed = now - lapStartedAt;
+            const formatted = formatTime(elapsed);
+            timer.textContent = formatted;
+            timer.dateTime = `PT${(elapsed / 1000).toFixed(1)}S`;
+            timerFrame = requestAnimationFrame(updateTimer);
+        }
+
+        function getPatternIndex(box) {
+            for (const className of box.classList) {
+                if (/^i[0-5]$/.test(className)) {
+                    return Number(className.slice(1));
+                }
+            }
+            return null;
+        }
+
+        function cycleBox(box) {
+            const index = getPatternIndex(box);
+            const nextIndex = index === null ? 0 : (index + 1) % options.length;
+            box.className = `box ${options[nextIndex]}`;
+            box.setAttribute("aria-label", `Block ${nextIndex + 1} of 6`);
+        }
+
+        function getBoxes() {
+            return [...puzzle.querySelectorAll(".box")];
+        }
+
+        function shuffle() {
+            getBoxes().forEach((box, index) => {
+                let nextIndex = Math.floor(Math.random() * options.length);
+                if (getPatternIndex(box) === nextIndex) {
+                    nextIndex = (nextIndex + 1) % options.length;
+                }
+                box.className = `box ${options[nextIndex]}`;
+                box.setAttribute("aria-label", `Block ${index + 1}: pattern ${nextIndex + 1} of 6`);
+            });
+        }
+
+        function buildGrid() {
+            const size = Number(gridSize.value);
+            document.documentElement.style.setProperty("--grid-size", size);
+            puzzle.setAttribute("aria-label", `${size} by ${size} block puzzle`);
+            puzzle.replaceChildren();
+
+            for (let index = 0; index < size * size; index++) {
+                const box = document.createElement("button");
+                box.type = "button";
+                box.className = "box";
+                box.setAttribute("role", "gridcell");
+                box.addEventListener("click", () => cycleBox(box));
+                puzzle.append(box);
+            }
+            shuffle();
+        }
+
+        function recordLap(label = "Next pattern") {
+            const now = performance.now();
+            lapNumber++;
+            laps.push({
+                number: lapNumber,
+                elapsed: now - lapStartedAt,
+                label,
+                grid: `${gridSize.value} × ${gridSize.value}`
+            });
+            lapStartedAt = now;
+        }
+
+        function nextPattern() {
+            if (stopped) return;
+            recordLap("New pattern");
+            shuffle();
+        }
+
+        function getEncouragement() {
+            if (laps.length === 0) {
+                return "You gave it a try. Ready for another pattern?";
+            }
+            if (laps.length === 1) {
+                return "Nice start — one pattern at a time.";
+            }
+            const average = laps.reduce((sum, lap) => sum + lap.elapsed, 0) / laps.length;
+            if (laps.length >= 8) {
+                return "Excellent focus — that was a full run!";
+            }
+            if (average < 15000) {
+                return "Great pace — sharp and steady!";
+            }
+            return "Good work — every lap builds the skill.";
+        }
+
+        function stopPuzzle() {
+            if (stopped) return;
+            const finalElapsed = performance.now() - lapStartedAt;
+            recordLap("Stopped");
+            stopped = true;
+            cancelAnimationFrame(timerFrame);
+
+            lapList.replaceChildren();
+            laps.forEach((lap) => {
+                const item = document.createElement("li");
+                const lapLabel = document.createElement("span");
+                const lapTime = document.createElement("strong");
+                const gridLabel = document.createElement("span");
+                lapLabel.textContent = `Lap ${lap.number}`;
+                lapTime.textContent = formatTime(lap.elapsed);
+                gridLabel.textContent = `${lap.grid} · ${lap.label}`;
+                item.append(lapLabel, lapTime, gridLabel);
+                lapList.append(item);
+            });
+
+            encouragement.textContent = getEncouragement();
+            results.hidden = false;
+            timer.textContent = formatTime(finalElapsed);
+            document.querySelector("#new-pattern").disabled = true;
+            gridSize.disabled = true;
+        }
+
+        function restartPuzzle() {
+            laps = [];
+            lapNumber = 0;
+            stopped = false;
+            sessionStartedAt = performance.now();
+            lapStartedAt = sessionStartedAt;
+            results.hidden = true;
+            document.querySelector("#new-pattern").disabled = false;
+            gridSize.disabled = false;
+            buildGrid();
+            updateTimer();
+        }
+
+        gridSize.addEventListener("change", () => {
+            if (stopped) return;
+            recordLap("Grid changed");
+            buildGrid();
+        });
+
+        document.querySelector("#new-pattern").addEventListener("click", nextPattern);
+        document.querySelector("#stop").addEventListener("click", stopPuzzle);
+        document.querySelector("#restart").addEventListener("click", restartPuzzle);
+
+        peek.addEventListener("pointerenter", () => {
+            getBoxes().forEach((box) => box.classList.add("loose"));
+        });
+        peek.addEventListener("pointerleave", () => {
+            if (peek.getAttribute("aria-pressed") !== "true") {
+                getBoxes().forEach((box) => box.classList.remove("loose"));
+            }
+        });
+        peek.addEventListener("click", () => {
+            const pressed = peek.getAttribute("aria-pressed") === "true";
+            peek.setAttribute("aria-pressed", String(!pressed));
+            getBoxes().forEach((box) => box.classList.toggle("loose", !pressed));
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.code === "Space" && event.target.tagName !== "BUTTON" && event.target.tagName !== "SELECT") {
+                event.preventDefault();
+                nextPattern();
+            }
+        });
+
+        buildGrid();
+        updateTimer();
+    </script>
+</body>
+
+</html>
