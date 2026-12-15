@@ -371,18 +371,16 @@
             timerFrame = requestAnimationFrame(updateTimer);
         }
 
+        // Marker classes like i0 are not in option order, so match the full class set.
         function getPatternIndex(box) {
-            for (const className of box.classList) {
-                if (/^i[0-5]$/.test(className)) {
-                    return Number(className.slice(1));
-                }
-            }
-            return null;
+            return options.findIndex((option) =>
+                option.split(" ").every((className) => box.classList.contains(className))
+            );
         }
 
         function cycleBox(box) {
             const index = getPatternIndex(box);
-            const nextIndex = index === null ? 0 : (index + 1) % options.length;
+            const nextIndex = index === -1 ? 0 : (index + 1) % options.length;
             box.className = `box ${options[nextIndex]}`;
             box.setAttribute("aria-label", `Block ${nextIndex + 1} of 6`);
         }
